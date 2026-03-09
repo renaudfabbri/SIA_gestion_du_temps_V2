@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz — Gestion des Temps de Vie</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <style>
+        :root {
+            --bg: #0C1620;
+            --bg2: #132030;
+            --bg3: #19293D;
+            --bg3h: #1F3249;
+            --accent: #3ECFB4;
+            --accentD: #2BA890;
+            --accentG: rgba(62,207,180,0.12);
+            --txt: #E8F0F8;
+            --txt2: #8FA3B8;
+            --txt3: #5A7083;
+            --ok: #34D399;
+            --okBg: rgba(52,211,153,0.10);
+            --ko: #F87171;
+            --koBg: rgba(248,113,113,0.10);
+            --warn: #FBBF24;
+            --warnBg: rgba(251,191,36,0.10);
+            --brd: rgba(255,255,255,0.06);
+            --r: 14px;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--txt); min-height:100vh; }
+        body::before { content:''; position:fixed; top:-35%; left:-15%; width:70vw; height:70vw; background:radial-gradient(circle,rgba(62,207,180,0.04) 0%,transparent 65%); pointer-events:none; }
+
+        .wrap { max-width:840px; margin:0 auto; padding:20px 16px; position:relative; z-index:1; }
+
+        /* BANNER */
+        .banner { width:100%; border-radius:var(--r); overflow:hidden; margin-bottom:8px; }
+        .banner img { width:100%; height:auto; display:block; }
+
+        /* HEADER */
+        .hdr { text-align:center; padding:20px 0 28px; }
+        .badge { display:inline-block; background:var(--accentG); border:1px solid rgba(62,207,180,0.2); padding:5px 16px; border-radius:50px; font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--accent); margin-bottom:16px; }
+        .hdr h1 { font-family:'Playfair Display',serif; font-size:clamp(1.8rem,4.5vw,2.8rem); font-weight:800; line-height:1.15; margin-bottom:10px; background:linear-gradient(135deg,var(--txt) 0%,var(--accent) 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+        .hdr p { color:var(--txt2); font-size:15px; max-width:540px; margin:0 auto; line-height:1.6; }
+
+        .screen { display:none; }
+        .screen.active { display:block; animation:fadeUp .45s ease; }
+        @keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+
+        /* CARDS */
+        .card { background:var(--bg3); border:1px solid var(--brd); border-radius:var(--r); padding:36px; backdrop-filter:blur(8px); }
+        .card.sm { max-width:480px; margin:0 auto; }
+
+        /* FORM */
+        .card h2 { font-family:'Playfair Display',serif; font-size:22px; margin-bottom:5px; }
+        .card .sub { color:var(--txt2); font-size:13.5px; margin-bottom:24px; }
+        .fg { margin-bottom:16px; }
+        .fg label { display:block; font-size:12.5px; font-weight:600; color:var(--txt2); margin-bottom:6px; letter-spacing:.3px; }
+        .fg input { width:100%; padding:12px 15px; background:var(--bg); border:1px solid var(--brd); border-radius:10px; color:var(--txt); font-family:'DM Sans',sans-serif; font-size:15px; outline:none; transition:border .2s,box-shadow .2s; }
+        .fg input:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accentG); }
+        .fg input::placeholder { color:var(--txt3); }
+        .err { color:var(--ko); font-size:12.5px; margin-top:5px; display:none; }
+
+        .btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:13px 30px; background:linear-gradient(135deg,var(--accent),var(--accentD)); color:var(--bg); border:none; border-radius:10px; font-family:'DM Sans',sans-serif; font-size:14.5px; font-weight:700; cursor:pointer; transition:transform .15s,box-shadow .2s; width:100%; margin-top:6px; }
+        .btn:hover { transform:translateY(-1px); box-shadow:0 6px 22px rgba(62,207,180,0.25); }
+        .btn:active { transform:translateY(0); }
+        .btn:disabled { opacity:.4; cursor:not-allowed; transform:none; box-shadow:none; }
+        .btn-sm { width:auto; padding:11px 24px; font-size:13.5px; }
+        .btn-ghost { background:transparent; border:1.5px solid var(--accent); color:var(--accent); }
+        .btn-ghost:hover { background:var(--accentG); }
+
+        /* PROGRESS */
+        .prog { margin-bottom:24px; }
+        .prog-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+        .prog-top .cnt { font-weight:700; font-size:13.5px; color:var(--accent); }
+        .prog-top .obj { font-size:11px; color:var(--txt3); background:rgba(62,207,180,0.07); padding:3px 10px; border-radius:20px; }
+        .prog-bar { height:4px; background:var(--bg2); border-radius:10px; overflow:hidden; }
+        .prog-fill { height:100%; background:linear-gradient(90deg,var(--accent),#3E82CF); border-radius:10px; transition:width .5s cubic-bezier(.34,1.56,.64,1); }
+
+        /* QUESTION */
+        .card h3 { font-size:17px; font-weight:600; line-height:1.55; margin-bottom:22px; }
+        .opts { display:flex; flex-direction:column; gap:9px; }
+        .opt { display:flex; align-items:center; gap:13px; width:100%; padding:14px 16px; background:var(--bg2); border:1.5px solid var(--brd); border-radius:11px; color:var(--txt); font-family:'DM Sans',sans-serif; font-size:14.5px; text-align:left; cursor:pointer; transition:all .2s; line-height:1.45; }
+        .opt:hover:not(.dis) { background:var(--bg3h); border-color:rgba(62,207,180,0.25); }
+        .opt .lt { flex-shrink:0; width:30px; height:30px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12.5px; background:rgba(255,255,255,0.05); color:var(--txt2); transition:all .2s; }
+        .opt:hover:not(.dis) .lt { background:var(--accentG); color:var(--accent); }
+        .opt.sel { border-color:var(--accent); background:var(--accentG); }
+        .opt.sel .lt { background:var(--accent); color:var(--bg); }
+        .opt.ok { border-color:var(--ok); background:var(--okBg); }
+        .opt.ok .lt { background:var(--ok); color:var(--bg); }
+        .opt.ko { border-color:var(--ko); background:var(--koBg); }
+        .opt.ko .lt { background:var(--ko); color:var(--bg); }
+        .opt.dis { cursor:default; opacity:.5; }
+        .opt.ok.dis,.opt.ko.dis { opacity:1; }
+
+        .fb { margin-top:16px; padding:13px 16px; border-radius:10px; font-size:13.5px; line-height:1.5; display:none; }
+        .fb.show { display:block; animation:fadeUp .3s ease; }
+        .fb.fb-ok { background:var(--okBg); border:1px solid rgba(52,211,153,0.18); color:var(--ok); }
+        .fb.fb-ko { background:var(--koBg); border:1px solid rgba(248,113,113,0.18); color:var(--ko); }
+
+        .nxt { display:none; margin-top:18px; }
+        .nxt.show { display:inline-flex; }
+
+        /* RESULTS */
+        .res-card { text-align:center; }
+        .ring-c { position:relative; width:170px; height:170px; margin:0 auto 24px; }
+        .ring-c svg { transform:rotate(-90deg); }
+        .ring-bg { fill:none; stroke:var(--bg2); stroke-width:10; }
+        .ring-fg { fill:none; stroke:var(--accent); stroke-width:10; stroke-linecap:round; transition:stroke-dashoffset 1.4s cubic-bezier(.34,1.56,.64,1); }
+        .ring-txt { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center; }
+        .ring-txt .num { font-family:'Playfair Display',serif; font-size:40px; font-weight:800; color:var(--accent); }
+        .ring-txt .lbl { font-size:12.5px; color:var(--txt2); }
+        .res-card h2 { font-family:'Playfair Display',serif; font-size:24px; margin-bottom:8px; }
+        .res-card .rs { color:var(--txt2); font-size:14.5px; margin-bottom:28px; }
+
+        .ogrid { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-bottom:28px; text-align:left; }
+        @media(max-width:600px) { .ogrid { grid-template-columns:1fr; } }
+        .oi { background:var(--bg2); border-radius:10px; padding:13px 14px; display:flex; align-items:center; gap:11px; }
+        .oi .oic { width:34px; height:34px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; flex-shrink:0; }
+        .oi .oic.g { background:var(--okBg); color:var(--ok); }
+        .oi .oic.m { background:var(--warnBg); color:var(--warn); }
+        .oi .oic.b { background:var(--koBg); color:var(--ko); }
+        .oi .oin { font-size:12.5px; font-weight:600; }
+        .oi .ois { font-size:11.5px; color:var(--txt3); }
+
+        .res-acts { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+
+        /* STATUS TAGS */
+        .tag-acq { display:inline-block; padding:3px 10px; border-radius:6px; font-size:12px; font-weight:700; }
+        .tag-acq.acq { background:var(--okBg); color:var(--ok); }
+        .tag-acq.enc { background:var(--warnBg); color:var(--warn); }
+        .tag-acq.nac { background:var(--koBg); color:var(--ko); }
+
+        /* DASHBOARD */
+        .dash { margin-top:18px; display:none; }
+        .dash h3 { font-family:'Playfair Display',serif; font-size:19px; margin-bottom:18px; }
+        .dtbl { width:100%; border-collapse:collapse; font-size:12.5px; }
+        .dtbl th { text-align:left; padding:9px 10px; background:var(--bg2); color:var(--txt2); font-weight:600; font-size:10.5px; text-transform:uppercase; letter-spacing:.7px; }
+        .dtbl th:first-child { border-radius:8px 0 0 8px; }
+        .dtbl th:last-child { border-radius:0 8px 8px 0; }
+        .dtbl td { padding:10px; border-bottom:1px solid var(--brd); }
+        .dtbl tr:last-child td { border-bottom:none; }
+        .t-ok { color:var(--ok); font-weight:600; }
+        .t-ko { color:var(--ko); font-weight:600; }
+
+        .sts { margin-top:16px; padding:11px 14px; border-radius:10px; font-size:12.5px; text-align:center; display:none; }
+        .sts.show { display:block; }
+        .sts.s-ok { background:var(--okBg); color:var(--ok); border:1px solid rgba(52,211,153,0.18); }
+        .sts.s-ko { background:var(--koBg); color:var(--ko); border:1px solid rgba(248,113,113,0.18); }
+        .sts.s-p { background:rgba(62,207,180,0.06); color:var(--accent); border:1px solid rgba(62,207,180,0.12); }
+
+        .foot { text-align:center; padding:36px 0 20px; font-size:11.5px; color:var(--txt3); }
+        @media(max-width:600px) { .card { padding:22px 18px; } .wrap { padding:14px 12px; } }
+    </style>
+</head>
+<body>
+
+<div class="wrap">
+    <div class="banner"><img src="banner.png" alt="Gestion du temps"></div>
+
+    <div class="hdr">
+        <div class="badge">Entraide Service — Module Formation</div>
+        <h1>Gestion des Temps de Vie</h1>
+        <p>Quiz d'évaluation de fin de session — 30 questions couvrant l'ensemble des objectifs pédagogiques.</p>
+    </div>
+
+    <!-- ========== ÉCRAN 1 : IDENTIFICATION ========== -->
+    <div id="s-intro" class="screen active">
+        <div class="card sm">
+            <h2>Identification</h2>
+            <p class="sub">Renseignez votre identité pour démarrer le quiz.</p>
+            <div class="fg">
+                <label for="nom">Nom</label>
+                <input type="text" id="nom" placeholder="Votre nom de famille" autocomplete="family-name">
+                <div class="err" id="e-nom">Veuillez saisir votre nom.</div>
+            </div>
+            <div class="fg">
+                <label for="prenom">Prénom</label>
+                <input type="text" id="prenom" placeholder="Votre prénom" autocomplete="given-name">
+                <div class="err" id="e-pre">Veuillez saisir votre prénom.</div>
+            </div>
+            <button class="btn" onclick="startQuiz()">
+                Commencer le quiz
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- ========== ÉCRAN 2 : QUIZ ========== -->
+    <div id="s-quiz" class="screen">
+        <div class="prog">
+            <div class="prog-top">
+                <span class="cnt" id="qcnt">Question 1 / 30</span>
+                <span class="obj" id="qobj"></span>
+            </div>
+            <div class="prog-bar"><div class="prog-fill" id="pfill" style="width:3.3%"></div></div>
+        </div>
+        <div class="card">
+            <h3 id="qtxt"></h3>
+            <div class="opts" id="opts"></div>
+            <div class="fb" id="fb"></div>
+            <button class="btn btn-sm nxt" id="nxt" onclick="nextQ()">Question suivante →</button>
+        </div>
+    </div>
+
+    <!-- ========== ÉCRAN 3 : RÉSULTATS ========== -->
+    <div id="s-res" class="screen">
+        <div class="card res-card">
+            <div class="ring-c">
+                <svg width="170" height="170" viewBox="0 0 170 170">
+                    <circle class="ring-bg" cx="85" cy="85" r="74"/>
+                    <circle class="ring-fg" id="ring" cx="85" cy="85" r="74" stroke-dasharray="465" stroke-dashoffset="465"/>
+                </svg>
+                <div class="ring-txt">
+                    <div class="num" id="snum">0</div>
+                    <div class="lbl">sur 30</div>
+                </div>
+            </div>
+            <h2 id="rtitle">Résultats</h2>
+            <p class="rs" id="rsub"></p>
+            <div class="ogrid" id="ogrid"></div>
+            <div class="res-acts">
+                <button class="btn btn-sm" onclick="downloadAttest()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-5 5 5 5-5m-5 5V3"/></svg>
+                    Télécharger l'attestation
+                </button>
+                <button class="btn btn-sm btn-ghost" onclick="toggleDash()">Détail des réponses</button>
+                <button class="btn btn-sm btn-ghost" onclick="restart()">Recommencer</button>
+            </div>
+        </div>
+        <div class="card dash" id="dash">
+            <h3>Détail question par question</h3>
+            <div style="overflow-x:auto"><table class="dtbl"><thead><tr><th>#</th><th>Question</th><th>Réponse</th><th>Résultat</th></tr></thead><tbody id="dtbody"></tbody></table></div>
+            <div class="sts" id="sts"></div>
+        </div>
+    </div>
+</div>
+
+<div class="foot">Module Gestion des Temps de Vie — Entraide Service — 2026</div>
+
+<!-- Hidden form for FormSubmit email -->
+<form id="hform" action="https://formsubmit.co/r.fabbri@fjt-tarbes.fr" method="POST" style="display:none" target="hifr">
+    <input type="hidden" name="_subject" value="📋 Résultats Quiz Gestion du Temps">
+    <input type="hidden" name="_captcha" value="false">
+    <input type="hidden" name="_template" value="table">
+    <input name="Nom" id="f-nom">
+    <input name="Prénom" id="f-pre">
+    <input name="Score" id="f-sc">
+    <input name="Pourcentage" id="f-pct">
+    <textarea name="Attestation des acquis" id="f-att"></textarea>
+    <textarea name="Détail des réponses" id="f-det"></textarea>
+    <input name="Date" id="f-date">
+</form>
+<iframe name="hifr" style="display:none"></iframe>
+
+<script>
+// ============================================================
+//  OBJECTIVES (from Attestation des Acquis)
+// ============================================================
+const OBJ = {
+    O1: "Identifier les différents temps de sa journée",
+    O2: "Identifier, organiser et quantifier ses temps personnels et professionnels",
+    O3: "Analyser et améliorer sa gestion du temps",
+    O4: "Gérer les priorités et les imprévus/absences",
+    O5: "Utiliser les outils « Gestion du temps »",
+    O6: "Comprendre l'engagement du temps de travail",
+    O7: "Organiser et planifier son quotidien"
+};
+
+// ============================================================
+//  30 QUESTIONS — positions de bonnes réponses variées (A/B/C/D)
+// ============================================================
+const QS = [
+// ── O1 : Identifier les différents temps de sa journée (4 questions) ──
+{
+    q: "Combien de grands « temps de vie » distingue-t-on généralement dans une journée ?",
+    o: ["3 (professionnel, repos, loisir)","7 (un par jour de la semaine)","2 (travail et repos)","5 (physiologique, domestique, parental, personnel, professionnel)"],
+    c: 3, obj:"O1",
+    fb: "On distingue 5 temps de vie : physiologique, domestique, parental, personnel et professionnel."
+},
+{
+    q: "Lequel de ces éléments fait partie du « temps domestique » ?",
+    o: ["Préparer les repas et faire le ménage","Regarder un film","Participer à une réunion de travail","Lire un livre pour le plaisir"],
+    c: 0, obj:"O1",
+    fb: "Le temps domestique comprend les tâches ménagères : cuisine, ménage, courses, lessive."
+},
+{
+    q: "Quel est l'intérêt principal d'identifier ses différents temps de vie ?",
+    o: ["Impressionner son employeur","Supprimer les temps de loisir","Mieux équilibrer vie professionnelle et vie personnelle","Travailler plus longtemps"],
+    c: 2, obj:"O1",
+    fb: "Identifier ses temps de vie permet de mieux équilibrer ses activités et éviter la surcharge."
+},
+{
+    q: "Le « temps physiologique » comprend :",
+    o: ["Le temps passé à faire le ménage","Le temps consacré au sommeil, aux repas et à l'hygiène","Le temps passé au travail","Le temps consacré aux enfants"],
+    c: 1, obj:"O1",
+    fb: "Le temps physiologique regroupe les besoins vitaux : dormir, manger, se laver, prendre soin de sa santé."
+},
+
+// ── O2 : Identifier, organiser et quantifier ses temps (5 questions) ──
+{
+    q: "Dans le questionnaire « Moi et le temps », que mesure-t-on avec les réponses Souvent / Parfois / Jamais ?",
+    o: ["Sa rapidité de travail","Son intelligence","Sa capacité à gérer son temps au quotidien","Son niveau de stress"],
+    c: 2, obj:"O2",
+    fb: "Ce questionnaire évalue les habitudes de gestion du temps : ponctualité, respect des délais, capacité à dire non, etc."
+},
+{
+    q: "Pour mieux organiser votre semaine, quel outil papier est recommandé en premier ?",
+    o: ["Un journal intime","Un carnet de notes de réunion","Un livre de recettes","Une to-do list et un planning hebdomadaire"],
+    c: 3, obj:"O2",
+    fb: "La to-do list et le planning hebdomadaire papier permettent de visualiser et quantifier les temps de la semaine."
+},
+{
+    q: "Quantifier ses temps de vie signifie :",
+    o: ["Mesurer combien de temps on consacre à chaque type d'activité","Les nommer sans les mesurer","Les supprimer pour gagner du temps","Les classer par ordre alphabétique"],
+    c: 0, obj:"O2",
+    fb: "Quantifier signifie mesurer la durée réelle accordée à chaque activité pour repérer les déséquilibres."
+},
+{
+    q: "Pourquoi est-il utile de comparer son emploi du temps avec celui des autres stagiaires ?",
+    o: ["Pour copier le meilleur emploi du temps","Pour découvrir d'autres façons de s'organiser et échanger de bonnes pratiques","Pour prouver qu'on travaille plus","Cela n'a aucun intérêt"],
+    c: 1, obj:"O2",
+    fb: "La comparaison en groupe permet de découvrir d'autres méthodes et de s'inspirer des bonnes pratiques."
+},
+// ── O3 : Analyser et améliorer sa gestion du temps (4 questions) ──
+{
+    q: "Dans la vidéo « Les évadés du bureau », quel est le principal problème identifié ?",
+    o: ["Le bureau est trop petit","Le matériel informatique est défaillant","Les problèmes d'organisation qui mènent au chaos","Les employés travaillent trop vite"],
+    c: 2, obj:"O3",
+    fb: "La vidéo montre les conséquences d'une mauvaise organisation : retards, stress, oublis et résultats médiocres."
+},
+{
+    q: "Comment peut-on améliorer sa gestion du temps au quotidien ?",
+    o: ["En identifiant ses problèmes d'organisation et en appliquant des méthodes adaptées","En supprimant toutes les pauses","En travaillant plus vite sans réfléchir","En demandant toujours de l'aide aux autres"],
+    c: 0, obj:"O3",
+    fb: "L'amélioration passe par l'identification des dysfonctionnements et l'adoption de méthodes adaptées."
+},
+{
+    q: "La feuille de présence dans une entreprise sert principalement à :",
+    o: ["Décorer le bureau","Lister les tâches de la journée","Remplacer le contrat de travail","Enregistrer les heures d'arrivée et de départ pour le suivi du temps de travail"],
+    c: 3, obj:"O3",
+    fb: "La feuille de présence trace les horaires effectifs et permet un suivi fiable du temps de travail."
+},
+{
+    q: "Dans le questionnaire « Moi et le temps », la phrase « Je sais découper un grand projet en étapes plus petites » évalue :",
+    o: ["Ma ponctualité","Ma capacité à planifier et structurer mes tâches","Mon rapport avec mes collègues","Ma vitesse de travail"],
+    c: 1, obj:"O3",
+    fb: "Cette question évalue la capacité à décomposer un projet en étapes pour le réaliser plus facilement."
+},
+
+// ── O4 : Gérer les priorités et les imprévus/absences (5 questions) ──
+{
+    q: "La matrice d'Eisenhower classe les tâches selon deux critères. Lesquels ?",
+    o: ["Coût et durée","Facile et difficile","Personnel et professionnel","Urgent et important"],
+    c: 3, obj:"O4",
+    fb: "La matrice d'Eisenhower utilise deux axes : l'urgence et l'importance, pour mieux prioriser."
+},
+{
+    q: "Selon la matrice d'Eisenhower, une tâche urgente mais PAS importante doit être :",
+    o: ["Faite immédiatement par vous-même","Planifiée pour plus tard","Déléguée à quelqu'un d'autre","Supprimée de votre liste"],
+    c: 2, obj:"O4",
+    fb: "Les tâches urgentes mais non importantes (quadrant 3) doivent être déléguées."
+},
+{
+    q: "Selon la matrice d'Eisenhower, les tâches « ni urgentes ni importantes » (quadrant 4) doivent être :",
+    o: ["Traitées en premier","Planifiées pour demain","Faites pendant la pause","Éliminées ou limitées (environ 5% du temps éveillé)"],
+    c: 3, obj:"O4",
+    fb: "Les distractions du quadrant 4 doivent être limitées, mais pas totalement supprimées car le cerveau a besoin de pauses."
+},
+{
+    q: "Votre réveil n'a pas sonné et vous allez arriver très en retard au travail. Quelle est la bonne réaction ?",
+    o: ["Prévenir votre employeur dès que possible par téléphone ou SMS","Ne rien dire et arriver discrètement","Rester chez vous","Envoyer un message le lendemain"],
+    c: 0, obj:"O4",
+    fb: "En cas de retard, il faut prévenir son employeur le plus rapidement possible en expliquant la situation."
+},
+{
+    q: "Vous ne pouvez pas finir le nettoyage des bureaux dans le temps prévu car ils sont exceptionnellement sales. Que faites-vous ?",
+    o: ["Vous partez à l'heure sans rien dire","Vous bâclez le travail","Vous ne faites rien et attendez le lendemain","Vous prévenez votre employeur et demandez des instructions"],
+    c: 3, obj:"O4",
+    fb: "Face à un imprévu, il faut informer son employeur et demander des instructions sur la marche à suivre."
+},
+
+// ── O5 : Utiliser les outils « Gestion du temps » (5 questions) ──
+{
+    q: "Sur Google Calendar, quelle est la différence entre un « événement » et une « tâche » ?",
+    o: ["Il n'y a aucune différence","Un événement dure toujours une journée entière","Un événement a un horaire fixe ; une tâche est à accomplir avant une date limite","Une tâche est publique, un événement est privé"],
+    c: 2, obj:"O5",
+    fb: "Un événement est planifié à un horaire précis. Une tâche a une date d'échéance et peut être cochée une fois terminée."
+},
+{
+    q: "Pourquoi est-il recommandé d'ajouter un rappel « 1 jour avant » dans votre calendrier ?",
+    o: ["Pour supprimer automatiquement l'événement","Pour anticiper et se préparer à l'événement du lendemain","Pour partager l'événement avec vos collègues","Ce n'est pas utile"],
+    c: 1, obj:"O5",
+    fb: "Un rappel 1 jour avant permet d'anticiper, de se préparer et d'éviter les oublis."
+},
+{
+    q: "Lors de l'exercice de l'outil numérique, on vous demande de planifier l'actualisation France Travail tous les mois à partir du 28. Quel type d'élément créez-vous ?",
+    o: ["Un événement ponctuel","Un rappel vocal","Une note dans le bloc-notes","Une tâche récurrente"],
+    c: 3, obj:"O5",
+    fb: "L'actualisation mensuelle est une tâche récurrente à programmer avec une répétition chaque mois."
+},
+{
+    q: "Lors de l'exercice numérique, on vous demande de planifier une intervention chez « ABC serveur » tous les mercredis de 14h à 16h. Comment procédez-vous ?",
+    o: ["Créer un événement récurrent chaque mercredi avec l'horaire et le lieu","Écrire un post-it pour chaque mercredi","Mémoriser l'horaire sans le noter","Envoyer un email chaque semaine"],
+    c: 0, obj:"O5",
+    fb: "On crée un événement récurrent dans Google Calendar avec le jour, l'horaire, et le lieu (Arsenal)."
+},
+{
+    q: "Que signifie « intégrer un événement dans son calendrier avec un rappel » ?",
+    o: ["Mémoriser la date sans rien noter","Écrire l'événement sur un post-it","Créer un événement dans l'application avec une notification programmée","Demander à un collègue de vous rappeler"],
+    c: 2, obj:"O5",
+    fb: "Cela signifie saisir l'événement dans une application de calendrier et paramétrer une alerte automatique."
+},
+
+// ── O6 : Comprendre l'engagement du temps de travail (4 questions) ──
+{
+    q: "En France, qu'est-ce qui peut surprendre un travailleur étranger concernant le temps de travail ?",
+    o: ["On peut arriver quand on veut","Il n'y a pas de pause déjeuner","La ponctualité et le respect strict des horaires sont importants","Les horaires sont très flexibles partout"],
+    c: 2, obj:"O6",
+    fb: "En France, la ponctualité et le respect des horaires de travail sont des codes professionnels importants."
+},
+{
+    q: "Que signifie « l'engagement du temps de travail » ?",
+    o: ["Respecter les horaires, la ponctualité et les délais fixés par l'employeur","Travailler bénévolement le week-end","Choisir librement ses heures de travail","Travailler plus que les heures du contrat"],
+    c: 0, obj:"O6",
+    fb: "L'engagement implique de respecter les horaires convenus, d'être ponctuel et de tenir les délais."
+},
+{
+    q: "Lors de la séquence 8, une situation vous demande d'appeler un collègue pour qu'il vous remplace car vous aidez un ami à déménager. Pourquoi cette situation est-elle problématique ?",
+    o: ["Parce que les déménagements sont interdits","Parce qu'un motif personnel ne justifie pas automatiquement une absence professionnelle","Parce qu'on ne doit jamais appeler un collègue","Parce que le déménagement est un jour férié"],
+    c: 1, obj:"O6",
+    fb: "Un motif personnel comme aider un ami à déménager ne justifie pas automatiquement une absence au travail. Il faut prévenir l'employeur et respecter les procédures."
+},
+{
+    q: "Dans une demande de congé écrite adressée à votre employeur, quels éléments sont indispensables ?",
+    o: ["Uniquement votre signature","Votre nom, les dates, le motif, et une formule de politesse","Seulement la date de départ","Un emoji et un message court"],
+    c: 1, obj:"O6",
+    fb: "Une demande de congé formelle doit contenir l'identité, les dates, le motif et une formule de politesse respectueuse."
+},
+
+// ── O7 : Organiser et planifier son quotidien (4 questions) ──
+{
+    q: "La « règle des 2 minutes » consiste à :",
+    o: ["Prendre une pause de 2 minutes toutes les heures","Arriver 2 minutes en avance au travail","Travailler seulement 2 minutes par tâche","Faire immédiatement toute tâche qui prend moins de 2 minutes"],
+    c: 3, obj:"O7",
+    fb: "Si une tâche prend moins de 2 minutes, faites-la tout de suite plutôt que de la reporter."
+},
+{
+    q: "La méthode Pomodoro repose sur des cycles de :",
+    o: ["60 minutes de travail / 15 minutes de pause","25 minutes de travail / 5 minutes de pause","10 minutes de travail / 2 minutes de pause","45 minutes de travail / 10 minutes de pause"],
+    c: 1, obj:"O7",
+    fb: "La méthode Pomodoro utilise des cycles de 25 minutes de travail concentré suivis de 5 minutes de pause."
+},
+{
+    q: "Avec la méthode Pomodoro, que fait-on à la 4ᵉ pause ?",
+    o: ["On arrête définitivement de travailler","On prend une pause plus longue de 15 minutes si besoin","On saute la pause","On change de tâche obligatoirement"],
+    c: 1, obj:"O7",
+    fb: "Après 4 cycles Pomodoro, on peut prendre une pause plus longue de 15 minutes, sans dépasser 2h de travail total."
+},
+{
+    q: "Qu'est-ce que le « time boxing » ?",
+    o: ["Un sport de combat","Travailler sans interruption pendant 8 heures","Attribuer un créneau fixe à chaque tâche dans son agenda","Mettre ses affaires dans une boîte"],
+    c: 2, obj:"O7",
+    fb: "Le time boxing consiste à allouer un bloc de temps défini à une tâche précise dans son emploi du temps."
+}
+];
+
+// ============================================================
+//  STATE
+// ============================================================
+let user = { nom:'', prenom:'' };
+let cur = 0, ans = [], locked = false;
+
+// ============================================================
+//  NAV
+// ============================================================
+function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function startQuiz() {
+    const n = document.getElementById('nom').value.trim();
+    const p = document.getElementById('prenom').value.trim();
+    let ok = true;
+    document.getElementById('e-nom').style.display = n ? 'none' : 'block';
+    document.getElementById('e-pre').style.display = p ? 'none' : 'block';
+    if (!n || !p) return;
+    user = {nom:n,prenom:p};
+    ans = new Array(QS.length).fill(null);
+    cur = 0; locked = false;
+    show('s-quiz');
+    renderQ();
+}
+
+// ============================================================
+//  QUIZ
+// ============================================================
+const LT = ['A','B','C','D'];
+
+function renderQ() {
+    const q = QS[cur];
+    document.getElementById('qcnt').textContent = `Question ${cur+1} / ${QS.length}`;
+    document.getElementById('qobj').textContent = OBJ[q.obj];
+    document.getElementById('pfill').style.width = `${((cur+1)/QS.length)*100}%`;
+    document.getElementById('qtxt').textContent = q.q;
+    const el = document.getElementById('opts');
+    el.innerHTML = '';
+    q.o.forEach((o,i) => {
+        const b = document.createElement('button');
+        b.className = 'opt';
+        b.innerHTML = `<span class="lt">${LT[i]}</span><span>${o}</span>`;
+        b.onclick = () => pick(i);
+        el.appendChild(b);
+    });
+    document.getElementById('fb').className = 'fb';
+    document.getElementById('fb').textContent = '';
+    document.getElementById('nxt').className = 'btn btn-sm nxt';
+    locked = false;
+}
+
+function pick(i) {
+    if (locked) return;
+    locked = true;
+    ans[cur] = i;
+    const q = QS[cur];
+    document.querySelectorAll('.opt').forEach((b,j) => {
+        b.classList.add('dis');
+        if (j === q.c) b.classList.add('ok');
+        if (j === i && i !== q.c) b.classList.add('ko');
+    });
+    const fb = document.getElementById('fb');
+    if (i === q.c) {
+        fb.className = 'fb fb-ok show';
+        fb.innerHTML = `<strong>✓ Correct !</strong> ${q.fb}`;
+    } else {
+        fb.className = 'fb fb-ko show';
+        fb.innerHTML = `<strong>✗ Incorrect.</strong> ${q.fb}`;
+    }
+    const nx = document.getElementById('nxt');
+    nx.className = 'btn btn-sm nxt show';
+    nx.textContent = cur === QS.length-1 ? 'Voir les résultats →' : 'Question suivante →';
+}
+
+function nextQ() {
+    if (cur < QS.length-1) { cur++; renderQ(); window.scrollTo({top:0,behavior:'smooth'}); }
+    else showResults();
+}
+
+// ============================================================
+//  RESULTS & ATTESTATION SCORING
+// ============================================================
+function getObjScores() {
+    const s = {};
+    Object.keys(OBJ).forEach(k => { s[k] = {total:0,correct:0}; });
+    QS.forEach((q,i) => { s[q.obj].total++; if(ans[i]===q.c) s[q.obj].correct++; });
+    return s;
+}
+
+function getStatus(correct, total) {
+    if (total === 0) return 'Non évalué';
+    const r = correct / total;
+    if (r >= 0.75) return 'Acquis';
+    if (r >= 0.50) return 'En cours d\'acquisition';
+    return 'Non acquis';
+}
+
+function showResults() {
+    show('s-res');
+    const score = ans.reduce((s,a,i) => s+(a===QS[i].c?1:0), 0);
+    const pct = Math.round((score/QS.length)*100);
+
+    // Ring animation
+    const circ = 2 * Math.PI * 74;
+    const ring = document.getElementById('ring');
+    ring.style.strokeDasharray = circ;
+    ring.style.strokeDashoffset = circ;
+    setTimeout(() => { ring.style.strokeDashoffset = circ - (circ * pct / 100); }, 200);
+    document.getElementById('snum').textContent = score;
+
+    let t, s;
+    if (pct>=80) { t="Excellent travail !"; s=`${user.prenom}, vous maîtrisez très bien la gestion du temps. Score : ${pct}%`; }
+    else if (pct>=60) { t="Bon résultat !"; s=`${user.prenom}, de bonnes bases avec quelques points à revoir. Score : ${pct}%`; }
+    else if (pct>=40) { t="Résultat encourageant"; s=`${user.prenom}, certaines notions sont à revoir. Score : ${pct}%`; }
+    else { t="À retravailler"; s=`${user.prenom}, nous vous recommandons de reprendre les notions du module. Score : ${pct}%`; }
+    document.getElementById('rtitle').textContent = t;
+    document.getElementById('rsub').textContent = s;
+
+    // Objectives grid
+    const os = getObjScores();
+    const grid = document.getElementById('ogrid');
+    grid.innerHTML = '';
+    Object.keys(OBJ).forEach(k => {
+        const sc = os[k], r = sc.total>0 ? sc.correct/sc.total : 0;
+        const st = getStatus(sc.correct, sc.total);
+        let cls = 'g';
+        if (r<0.5) cls='b'; else if (r<0.75) cls='m';
+        grid.innerHTML += `<div class="oi"><div class="oic ${cls}">${sc.correct}/${sc.total}</div><div><div class="oin">${OBJ[k]}</div><div class="ois">${st} — ${Math.round(r*100)}%</div></div></div>`;
+    });
+
+    // Dashboard table
+    const tb = document.getElementById('dtbody');
+    tb.innerHTML = '';
+    QS.forEach((q,i) => {
+        const ok = ans[i]===q.c;
+        tb.innerHTML += `<tr><td>${i+1}</td><td style="max-width:260px">${q.q}</td><td>${LT[ans[i]]}. ${q.o[ans[i]]}</td><td class="${ok?'t-ok':'t-ko'}">${ok?'✓ Correct':'✗ Incorrect'}</td></tr>`;
+    });
+
+    sendEmail(score, pct, os);
+}
+
+// ============================================================
+//  SEND EMAIL VIA FORMSUBMIT
+// ============================================================
+function sendEmail(score, pct, os) {
+    const sts = document.getElementById('sts');
+    sts.className = 'sts show s-p';
+    sts.textContent = '⏳ Envoi des résultats au formateur…';
+
+    const now = new Date();
+    const d = now.toLocaleDateString('fr-FR') + ' à ' + now.toLocaleTimeString('fr-FR');
+
+    let det = '';
+    QS.forEach((q,i) => { det += `Q${i+1} ${ans[i]===q.c?'✓':'✗'} : ${LT[ans[i]]}. ${q.o[ans[i]]}\n`; });
+
+    let att = `ATTESTATION DES ACQUIS — ${user.prenom} ${user.nom}\n`;
+    att += `Score global : ${score}/30 (${pct}%)\n\n`;
+    Object.keys(OBJ).forEach(k => {
+        const s = os[k];
+        att += `• ${OBJ[k]} : ${getStatus(s.correct,s.total)} (${s.correct}/${s.total})\n`;
+    });
+
+    document.getElementById('f-nom').value = user.nom;
+    document.getElementById('f-pre').value = user.prenom;
+    document.getElementById('f-sc').value = `${score} / 30`;
+    document.getElementById('f-pct').value = `${pct}%`;
+    document.getElementById('f-att').value = att;
+    document.getElementById('f-det').value = det;
+    document.getElementById('f-date').value = d;
+
+    try {
+        document.getElementById('hform').submit();
+        setTimeout(() => {
+            sts.className = 'sts show s-ok';
+            sts.textContent = `✓ Résultats envoyés à r.fabbri@fjt-tarbes.fr le ${d}`;
+        }, 2500);
+    } catch(e) {
+        sts.className = 'sts show s-ko';
+        sts.textContent = '✗ Erreur d\'envoi. Veuillez signaler vos résultats au formateur.';
+    }
+}
+
+// ============================================================
+//  GENERATE DOCX ATTESTATION
+// ============================================================
+async function downloadAttest() {
+    const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
+            AlignmentType, WidthType, BorderStyle, ShadingType, HeadingLevel,
+            PageBreak } = docx;
+
+    const os = getObjScores();
+    const score = ans.reduce((s,a,i) => s+(a===QS[i].c?1:0), 0);
+    const pct = Math.round((score/QS.length)*100);
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('fr-FR');
+
+    const border = { style: BorderStyle.SINGLE, size: 1, color: "999999" };
+    const borders = { top:border, bottom:border, left:border, right:border };
+    const cellM = { top:60, bottom:60, left:100, right:100 };
+
+    // Attestation objectives in the order of the attestation document
+    const attObj = [
+        {key:"O1", label:"Identifier les différents temps de sa journée"},
+        {key:"O2", label:"Identifier, organiser et quantifier mes temps personnels et professionnels"},
+        {key:"O3", label:"Analyser et améliorer ma gestion du temps"},
+        {key:"O4", label:"Gérer les priorités et les imprévus/absences"},
+        {key:"O5", label:"Utiliser les outils « Gestion du temps »"},
+        {key:"O6", label:"Comprendre l'engagement du temps de travail"},
+        {key:"O7", label:"Organiser et planifier son quotidien"},
+    ];
+
+    function makeHeaderCell(text, w) {
+        return new TableCell({
+            width: { size: w, type: WidthType.DXA },
+            borders,
+            margins: cellM,
+            shading: { fill: "2E75B6", type: ShadingType.CLEAR },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [
+                new TextRun({ text, bold: true, color: "FFFFFF", font: "Arial", size: 18 })
+            ]})]
+        });
+    }
+
+    function makeCell(text, w, bold, center) {
+        return new TableCell({
+            width: { size: w, type: WidthType.DXA },
+            borders,
+            margins: cellM,
+            children: [new Paragraph({ alignment: center ? AlignmentType.CENTER : AlignmentType.LEFT, children: [
+                new TextRun({ text, bold: !!bold, font: "Arial", size: 20 })
+            ]})]
+        });
+    }
+
+    function makeStatusCell(status, w) {
+        let color = "000000", bg = "FFFFFF";
+        if (status === "Acquis") { color = "1B7A4A"; bg = "D5F5E3"; }
+        else if (status.startsWith("En cours")) { color = "7D6608"; bg = "FEF9E7"; }
+        else if (status === "Non acquis") { color = "922B21"; bg = "FADBD8"; }
+        return new TableCell({
+            width: { size: w, type: WidthType.DXA },
+            borders,
+            margins: cellM,
+            shading: { fill: bg, type: ShadingType.CLEAR },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [
+                new TextRun({ text: status, bold: true, color, font: "Arial", size: 20 })
+            ]})]
+        });
+    }
+
+    // Build table rows
+    const headerRow = new TableRow({
+        children: [
+            makeHeaderCell("Synthèse des objectifs", 4600),
+            makeHeaderCell("Résultat", 1400),
+            makeHeaderCell("Score", 1000),
+            makeHeaderCell("Commentaires", 2360),
+        ]
+    });
+
+    const objRows = attObj.map(o => {
+        const s = os[o.key];
+        const status = getStatus(s.correct, s.total);
+        const scoreText = `${s.correct}/${s.total}`;
+        const comment = status === "Acquis" ? "Objectif atteint" :
+                        status.startsWith("En cours") ? "À consolider" :
+                        "À retravailler";
+        return new TableRow({ children: [
+            makeCell(o.label, 4600, false, false),
+            makeStatusCell(status, 1400),
+            makeCell(scoreText, 1000, true, true),
+            makeCell(comment, 2360, false, false),
+        ]});
+    });
+
+    const doc = new Document({
+        styles: {
+            default: { document: { run: { font: "Arial", size: 22 } } }
+        },
+        sections: [{
+            properties: {
+                page: { size: { width: 11906, height: 16838 }, margin: { top: 1000, right: 1000, bottom: 1000, left: 1000 } }
+            },
+            children: [
+                new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 200 }, children: [
+                    new TextRun({ text: "Attestation individuelle des acquis de la formation", bold: true, font: "Arial", size: 32, color: "1B3A5C" })
+                ]}),
+                new Paragraph({ spacing: { after: 60 }, children: [] }),
+                new Paragraph({ spacing: { after: 100 }, children: [
+                    new TextRun({ text: "Prénom Nom : ", font: "Arial", size: 22 }),
+                    new TextRun({ text: `${user.prenom} ${user.nom.toUpperCase()}`, bold: true, font: "Arial", size: 24 })
+                ]}),
+                new Paragraph({ spacing: { after: 100 }, children: [
+                    new TextRun({ text: "a suivi la formation : ", font: "Arial", size: 22 }),
+                    new TextRun({ text: "Articulation et gestion des temps de vie", bold: true, font: "Arial", size: 24 })
+                ]}),
+                new Paragraph({ spacing: { after: 100 }, children: [
+                    new TextRun({ text: `Date d'évaluation : ${dateStr}`, font: "Arial", size: 22 })
+                ]}),
+                new Paragraph({ spacing: { after: 100 }, children: [
+                    new TextRun({ text: `Score global : ${score}/30 (${pct}%)`, bold: true, font: "Arial", size: 24, color: "2E75B6" })
+                ]}),
+
+                new Paragraph({ spacing: { before: 200, after: 100 }, children: [
+                    new TextRun({ text: "Objectifs de l'action de formation", bold: true, font: "Arial", size: 26, color: "1B3A5C" })
+                ]}),
+                new Paragraph({ spacing: { after: 60 }, children: [
+                    new TextRun({ text: "Développer les compétences de gestion de son temps en respectant les codes sociaux de l'entreprise. S'organiser et planifier ses tâches professionnelles et personnelles de manière efficace.", font: "Arial", size: 20 })
+                ]}),
+
+                new Paragraph({ spacing: { before: 200, after: 100 }, children: [
+                    new TextRun({ text: "Résultats de l'évaluation des acquis", bold: true, font: "Arial", size: 26, color: "1B3A5C" })
+                ]}),
+
+                new Table({
+                    width: { size: 9360, type: WidthType.DXA },
+                    columnWidths: [4600, 1400, 1000, 2360],
+                    rows: [headerRow, ...objRows]
+                }),
+
+                new Paragraph({ spacing: { before: 300, after: 60 }, children: [
+                    new TextRun({ text: "BILAN et OBSERVATIONS", bold: true, font: "Arial", size: 24, color: "1B3A5C" })
+                ]}),
+                new Paragraph({ spacing: { after: 40 }, children: [
+                    new TextRun({ text: pct >= 75 ?
+                        `${user.prenom} ${user.nom} a démontré une très bonne maîtrise de l'ensemble des objectifs du module. Les compétences de gestion du temps sont acquises.` :
+                        pct >= 50 ?
+                        `${user.prenom} ${user.nom} a acquis une partie des objectifs. Certaines compétences nécessitent un approfondissement, notamment sur les objectifs identifiés "En cours d'acquisition" ou "Non acquis".` :
+                        `${user.prenom} ${user.nom} doit consolider ses acquis sur la majorité des objectifs du module. Un accompagnement complémentaire est recommandé.`,
+                        font: "Arial", size: 20 })
+                ]}),
+
+                new Paragraph({ spacing: { before: 300, after: 40 }, children: [
+                    new TextRun({ text: "Fait à : Tarbes", font: "Arial", size: 20 }),
+                ]}),
+                new Paragraph({ spacing: { after: 40 }, children: [
+                    new TextRun({ text: `le ${dateStr}`, font: "Arial", size: 20 }),
+                ]}),
+                new Paragraph({ spacing: { before: 100 }, children: [
+                    new TextRun({ text: "Signature du référent formateur", font: "Arial", size: 20, italics: true, color: "666666" }),
+                ]}),
+                new Paragraph({ children: [
+                    new TextRun({ text: "et cachet organisme de formation", font: "Arial", size: 20, italics: true, color: "666666" }),
+                ]}),
+            ]
+        }]
+    });
+
+    const blob = await Packer.toBlob(doc);
+    const fname = `Attestation_${user.nom}_${user.prenom}.docx`.replace(/\s/g,'_');
+    saveAs(blob, fname);
+}
+
+// ============================================================
+//  UTILS
+// ============================================================
+function toggleDash() {
+    const d = document.getElementById('dash');
+    d.style.display = d.style.display === 'none' ? 'block' : 'none';
+    if (d.style.display === 'block') setTimeout(() => d.scrollIntoView({behavior:'smooth',block:'start'}), 100);
+}
+
+function restart() {
+    document.getElementById('nom').value = '';
+    document.getElementById('prenom').value = '';
+    document.getElementById('dash').style.display = 'none';
+    show('s-intro');
+}
+
+document.getElementById('prenom').addEventListener('keydown', e => { if(e.key==='Enter') startQuiz(); });
+document.getElementById('nom').addEventListener('keydown', e => { if(e.key==='Enter') document.getElementById('prenom').focus(); });
+</script>
+</body>
+</html>
